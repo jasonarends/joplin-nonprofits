@@ -1,0 +1,45 @@
+# --- Python build / packaging ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+
+# --- Virtual environments / Poetry ---
+.env
+.venv/
+venv/
+poetry.lock
+
+# --- IDE / editor metadata ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS cruft ---
+.DS_Store
+Thumbs.db
+
+# --- Local data & logs ---
+data/
+!data/.gitkeep          # keep empty folder if you want structure
+logs/
+*.log
+
+# --- SQLite & Alembic ---
+*.db
+alembic/__pycache__/
+alembic/versions/__pycache__/
+
+# --- Tests / coverage ---
+.coverage
+htmlcov/
+pytest_cache/
+.cache/
+
+# --- Temporary downloads ---
+*.zip
+*.tmp
+*.bak
