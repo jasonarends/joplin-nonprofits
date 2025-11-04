@@ -19,6 +19,7 @@ tenacity = "^9.0.0"
 pydantic-settings = "^2.5.0"
 python-dotenv = "^1.0.1"
 click = "8.1.7"
+libarchive-c = "^5.3"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 import hashlib
 
 import httpx
@@ -17,8 +16,7 @@ def _bundle_dir() -> Path:
 
 def download_with_cache(url: str, label: str) -> Path:
     """
-    Download a ZIP to data/bundles/{label}.zip if missing.
-    Returns the local path either way.
+    Download to data/bundles/{label}.zip if missing.
     """
     target = _bundle_dir() / f"{label}.zip"
     if target.exists() and target.stat().st_size > 0:
