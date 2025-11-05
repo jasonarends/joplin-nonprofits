@@ -63,7 +63,9 @@ def parse_header(xml_bytes: bytes) -> Optional[ParsedHeader]:
     ])
     rtype = xp([
         "//irs:ReturnHeader/irs:ReturnType",
+        "//irs:ReturnHeader/irs:ReturnTypeCd",
         "//ReturnHeader/ReturnType",
+        "//ReturnHeader/ReturnTypeCd",
     ])
     name = xp([
         "//irs:ReturnHeader/irs:Filer/irs:BusinessName/irs:BusinessNameLine1Txt",

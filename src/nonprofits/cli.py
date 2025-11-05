@@ -2,18 +2,26 @@ from __future__ import annotations
 
 import typer
 from typing import Optional
+from pathlib import Path
 
 from nonprofits import __version__
 from nonprofits.db import make_engine, init_db
-from nonprofits.etl.sync import (
+from nonprofits.etl.old.sync import (
     record_etl_run_start,
     record_etl_run_finish,
     plan_sync,
     discover_and_update_manifest,
     process_bundles,
 )
+from nonprofits.etl.old.backfill_details import backfill_details_from_xml
+from nonprofits.etl.old.backfill_people import backfill_990n_people
+from nonprofits.etl.pipeline import ingest_990 as pipeline_ingest_990
+from nonprofits.etl.pipeline import ingest_990n as pipeline_ingest_990n
 
 app = typer.Typer(help="Nonprofits 990 ETL CLI for Joplin, MO region.")
+
+app.add_typer(pipeline_ingest_990.app, name="ingest-990")
+app.add_typer(pipeline_ingest_990n.app, name="ingest-990n")
 
 
 @app.command("version")
@@ -77,6 +85,28 @@ def sync_990(
     except Exception as ex:
         record_etl_run_finish(run_id, status="failed", note=str(ex))
         raise
+
+
+@app.command("backfill-details")
+def backfill_details_cmd(
+    source: Path = typer.Argument(Path("./data/returns"), help="Directory containing saved IRS XML files."),
+    batch_size: int = typer.Option(50, "--batch-size", "-b", help="Number of filings to apply per DB batch."),
+    enforce_region: bool = typer.Option(True, "--enforce-region/--no-enforce-region", help="Respect region filters when parsing saved XML."),
+) -> None:
+    """
+    Parse saved XML under `source` and populate mission, financial, and officer data.
+    """
+    processed, kept, updated = backfill_details_from_xml(source, batch_size=batch_size, enforce_region=enforce_region)
+    typer.echo(f"Scanned {processed} XML file(s); region-kept {kept}; updated {updated} filings.")
+
+
+@app.command("backfill-990n-people")
+def backfill_990n_people_cmd(
+    batch_size: int = typer.Option(200, "--batch-size", "-b", help="Flush every N filings (0 = no flush).")
+) -> None:
+    """Link 990-N principal officers into the shared person table."""
+    processed, linked = backfill_990n_people(batch_size=batch_size)
+    typer.echo(f"Processed {processed} filings; linked {linked} officer(s).")
 
 
 if __name__ == "__main__":

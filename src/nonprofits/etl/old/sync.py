@@ -7,11 +7,16 @@ from sqlmodel import select
 
 from nonprofits.db import make_engine, session_scope
 from nonprofits.models import EtlRun, BundleManifest
-from nonprofits.etl.deprecated.discovery_teos import BundleHint, canonize_months
-from nonprofits.etl.deprecated.teos_discovery import discover_month_parts, BundlePart
-from nonprofits.etl.download import download_with_cache, sha256_path
-from nonprofits.etl.parse_990_header import iter_xml_members, parse_header
-from nonprofits.etl.load_returns import upsert_headers
+from .deprecated.discovery_teos import BundleHint, canonize_months
+from .deprecated.teos_discovery import discover_month_parts, BundlePart
+from .download import download_with_cache, sha256_path
+from .parse_990_header import iter_xml_members, parse_header
+from .parse_990_details import parse_return_details
+from .load_returns import (
+    apply_return_details,
+    region_allows,
+    upsert_headers,
+)
 
 
 def record_etl_run_start() -> int:
@@ -134,13 +139,19 @@ def process_bundles(year: int, parts_by_month: Dict[int, List[BundlePart]]) -> T
                 problems.append(f"{part.label}: sha256 failed - {ex}")
 
             headers_batch = []
+            details_batch = []
             try:
                 for name, xml_bytes in iter_xml_members(str(local_path)):
                     xml_scanned += 1
                     ph = parse_header(xml_bytes)
                     if ph is None:
                         continue
+                    if not region_allows(ph):
+                        continue
                     headers_batch.append(ph)
+                    details = parse_return_details(xml_bytes, ph)
+                    if details:
+                        details_batch.append(details)
             except Exception as ex:
                 problems.append(f"{part.label}: xml scan failed - {ex}")
                 month_ok = False
@@ -155,6 +166,8 @@ def process_bundles(year: int, parts_by_month: Dict[int, List[BundlePart]]) -> T
                 )
                 rows_upserted += changed
                 region_kept += changed
+                if details_batch:
+                    apply_return_details(details_batch)
             except Exception as ex:
                 problems.append(f"{part.label}: upsert failed - {ex}")
                 month_ok = False

@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List, Iterable
 
 import httpx
-from sqlmodel import Field, SQLModel, select
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.engine import Engine
+from sqlmodel import Field, SQLModel, select
 
 from nonprofits.db import make_engine, session_scope
+from .people import get_or_create_person
+from nonprofits.models import Irs990NPerson
 
 
 EPOSTCARD_URL = "https://apps.irs.gov/pub/epostcard/data-download-epostcard.zip"
@@ -24,6 +26,7 @@ class Irs990N(SQLModel, table=True):
     Table is created on-the-fly; we also auto-add missing columns on SQLite.
     """
     __tablename__ = "irs_990n_filing"
+    __table_args__ = {"extend_existing": True}
 
     id: Optional[int] = Field(default=None, primary_key=True)
 
@@ -278,6 +281,8 @@ def load_990n(
             if dry_run:
                 continue
 
+            filing = existing
+
             if existing:
                 for fld in [
                     "org_name", "city", "state", "zip",
@@ -288,7 +293,25 @@ def load_990n(
                 stats["updated"] += 1
             else:
                 sx.add(data)
+                sx.flush()
+                filing = data
                 stats["inserted"] += 1
+
+            if filing is None:
+                filing = existing or data
+
+            if filing.id is None:
+                sx.flush()
+
+            sx.exec(delete(Irs990NPerson).where(Irs990NPerson.filing_id == filing.id))
+            officer_name = (rec.get("officer_name") or "").strip()
+            if officer_name:
+                person = get_or_create_person(sx, officer_name)
+                sx.add(Irs990NPerson(
+                    filing_id=filing.id,
+                    person_id=person.id,
+                    role="Principal Officer",
+                ))
 
     return stats
 
